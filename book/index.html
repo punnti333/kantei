@@ -607,7 +607,7 @@ table.kgsim th{white-space:nowrap;}
           名前を入力すると、ふりがなは自動で入ります（違っていれば書き換えてください。空欄のままでも保存できます）。
         </div>
         <div style="display:flex;gap:8px;margin-top:10px;align-items:stretch;">
-          <input type="text" id="inp-people-filter" placeholder="名前検索（名前かふりがな）" lang="ja" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" oninput="renderPeople()" oncompositionupdate="setTimeout(renderPeople,0)" style="flex:1;box-sizing:border-box;padding:10px 12px;background:#0a131c;border:1px solid rgba(212,176,90,.28);border-radius:8px;color:var(--washi);font-size:14px;">
+          <input type="text" id="inp-people-filter" placeholder="名前検索（名前かふりがな）" lang="ja" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" oninput="renderPeople()" oncompositionupdate="setTimeout(renderPeople,0)" style="flex:1;box-sizing:border-box;padding:10px 12px;background:#0a131c;border:2px solid var(--kin);border-radius:8px;color:var(--washi);font-size:14px;">
           <button type="button" id="btn-people-edit" onclick="togglePeopleEdit()" style="flex:none;padding:10px 14px;background:#0a131c;border:1px solid rgba(212,176,90,.4);border-radius:8px;color:var(--kin2);font-size:13px;letter-spacing:.05em;cursor:pointer;white-space:nowrap;">整理する</button>
         </div>
         <div id="people-bulk-bar" style="display:none;margin-top:8px;">

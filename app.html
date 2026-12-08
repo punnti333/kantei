@@ -620,7 +620,7 @@ table.kgsim th{white-space:nowrap;}
 </div>
 <script>
 /* このファイルの版番号。更新するたびに、この行の数字だけを書き換える。 */
-var APP_VERSION = '202612090135';
+var APP_VERSION = '202612090225';
 </script>
 <script>
 /* 開くたびに最新かどうかを確かめる。
@@ -3293,6 +3293,7 @@ function typeHosoku(res){
 const KAKU_GROUP = {
   比劫:['比肩','劫財'], 食傷:['食神','傷官'], 財星:['偏財','正財'],
   官殺:['偏官','正官'], 印星:['偏印','印綬'],
+  印比:['偏印','印綬','比肩','劫財'],
   食神:['食神'], 傷官:['傷官'], 偏官:['偏官'], 正官:['正官'], 偏印:['偏印']
 };
 // 破・害（シートの既存ロジックにはないので、一般的な表を使う）
@@ -3378,12 +3379,72 @@ const KP = {
   均等:(c)=>[(c.midType && kCnt(c,'偏官')>=1)?'M':'N','日干と殺の強弱が均等？ '+(c.midType?'中庸なので近いかもしれません（要確認）':'中庸ではないので均等とは言いにくい')]
 };
 
+
+// ---- 大過・不及用の述語 ----
+// 月令を得る：月支の本気がその星＝該当、月支の中気・余気にだけある＝要確認
+KP.月令を得る=(g,lab)=>(c)=>{
+  const s=KAKU_GROUP[g];
+  if(s.includes(c.monthStar)) return ['Y',(lab||g)+'が月令を得ている？ 月支'+c.mShi+'の本気が'+c.monthStar];
+  const hid=ZOKAN[c.mShi].slice(1).some(k=>s.includes(getTsuuhensei(c.nK,k)));
+  return [hid?'M':'N',(lab||g)+'が月令を得ている？ '+(hid?'月支の中気・余気にだけある':'月支の本気は'+c.monthStar)]; };
+// 極度に衰弱：超身弱＝該当、身弱＝要確認
+KP.極度に衰弱=(c)=>{ const s=c.total<=TH_ZETSU?'Y':c.total<=TH_WEAK?'M':'N';
+  return [s,'日主が極度に衰弱？ '+c.bandName+'（点数 '+c.total+'）']; };
+// 財星・官星がどちらも重い。片方だけ重いときは要確認（本の書き方が「財星・官星が重い」のため）
+KP.財官とも重い=(c)=>{ const a=kCnt(c,'財星'), b=kCnt(c,'官殺');
+  const s=(a>=3&&b>=3)?'Y':(a>=3||b>=3)?'M':'N';
+  return [s,'財星・官星が重い？ 財星'+a+'個・官殺'+b+'個']; };
+// 本の読み取りに自信がない行：他が全部当てはまっても「要確認」止まりにする
+KP.読取不確か=(t)=>(c)=>['M',t];
+
+// ---- 大過・不及の条件表 ----
+function kakuRulesDaikaFukyu(kaku){
+  const shoku=(star,pg)=>[
+    ['大過','日強、殺が軽い、'+star+'が重い、財星がない',pg,[KP.日強,KP.軽い('偏官','殺'),KP.多い(star),KP.ない('財星')]],
+    ['大過','日弱、食傷が重い、印星がない、財星が重い',pg,[KP.日弱,KP.多い('食傷'),KP.ない('印星'),KP.多い('財星')]],
+    ['不及','日弱、印星が重い',pg,[KP.日弱,KP.多い('印星')]],
+    ['不及','日弱、財星・官星が重い',pg,[KP.日弱,KP.財官とも重い]]
+  ];
+  switch(kaku){
+  case '食神格': return shoku('食神','244');
+  case '傷官格': return shoku('傷官','245');
+  case '財格': return [
+    ['大過','財星が月令を得て多くあり、日主が衰弱する','246',[KP.月令を得る('財星'),KP.多い('財星'),KP.日弱]],
+    ['大過','日弱、財星が旺じ、さらに財星を生じる食傷がある','246',[KP.日弱,KP.多い('財星'),KP.ある('食傷')]],
+    ['不及','身強、比劫・禄刃が多い','246',[KP.日強,KP.多い('比劫')]],
+    ['不及','財星がなく、食傷があっても印星・比劫が多く、財の出ようがない','246',[KP.ない('財星'),KP.ある('食傷'),KP.多い('印比','印星・比劫')]],
+    ['不及','財星があっても食傷の生がなく、印星や劫財が多い','246',[KP.ある('財星'),KP.ない('食傷'),KP.多い('印比','印星・比劫')]]
+  ];
+  case '偏官格': return [
+    ['大過','日弱、殺が重く、食傷や印星がない','247',[KP.日弱,KP.多い('偏官','殺'),KP.ない('食傷'),KP.ない('印星')]],
+    ['大過','日弱、財星が多く、財が殺を生じている','247',[KP.日弱,KP.多い('財星'),KP.ある('偏官','殺')]],
+    ['不及','食神が重く、財星がない','247',[KP.多い('食神'),KP.ない('財星')]],
+    ['不及','身強、さらに印星が強い','247',[KP.日強,KP.多い('印星')]]
+  ];
+  case '正官格': return [
+    ['大過','正官が月令を得て多く、日主が極度に衰弱する','248',[KP.月令を得る('正官'),KP.多い('正官'),KP.極度に衰弱]],
+    ['大過','日弱、正官が強く、さらに財星が正官を生じている','248',[KP.日弱,KP.多い('正官'),KP.ある('財星')]],
+    ['不及','身強、財星がない','248',[KP.日強,KP.ない('財星')]],
+    ['不及','身強、印星が多い','248',[KP.日強,KP.多い('印星')]],
+    ['不及','身強、正官を剋す食傷を見る','248',[KP.日強,KP.ある('傷官')]]
+  ];
+  case '印格': return [
+    ['大過','印星が重く、さらに印星が月令を得ていて、財星が軽い（日干の強弱は本の読み取りに自信がない）','249',[KP.多い('印星'),KP.月令を得る('印星'),KP.軽い('財星'),KP.読取不確か('日干の強弱：写真の読み取りに自信がないため、本で確認してください')]],
+    ['大過','印星や比劫が強く、食傷・財星・官星が軽い（日干の強弱は本の読み取りに自信がない）','249',[KP.多い('印比','印星・比劫'),KP.軽い('食傷'),KP.軽い('財星'),KP.軽い('官殺','官星'),KP.読取不確か('日干の強弱：写真の読み取りに自信がないため、本で確認してください')]],
+    ['不及','財星が重く、官殺がない','249',[KP.多い('財星'),KP.ない('官殺')]],
+    ['不及','比劫・禄刃が多い','249',[KP.多い('比劫')]]
+  ];
+  }
+  return [];
+}
+
 // 状態のまとめ：1つでもNならN、なければ1つでもMならM、全部YならY
 function kakuAnd(rs){ if(rs.some(r=>r[0]==='N')) return 'N'; if(rs.some(r=>r[0]==='M')) return 'M'; return 'Y'; }
 
 // ---- 条件表（成功・破壊のみ）----
 // 各条件：[ 区分, 条件の要約, ページ, [述語…] ]
-function kakuRules(kaku){
+function kakuRules(kaku){ return kakuRulesBase(kaku).concat(kakuRulesDaikaFukyu(kaku)); }
+function kakuRulesBase(kaku){
   switch(kaku){
   case '食神格': return [
     ['成功','日強、食神も強い、財星がある','244',[KP.日強,KP.多い('食神'),KP.ある('財星')]],
@@ -3454,14 +3515,16 @@ function judgeKaku(nK,yP,mP,dP,hP,hUnknown,total,midType){
 }
 
 // ---- 表示 ----
+const KAKU_KINDS=[['success','成功','#7fbf8f','#2e5e3e'],['break','破壊','#e8837f','#7a2a22'],
+                  ['over','大過','#e0b04c','#7a5a14'],['under','不及','#7aa7d8','#1f4a75']];
 function kakuToggle(which){
-  ['success','break'].forEach(k=>{
-    const p=document.getElementById('kaku-panel-'+k), b=document.getElementById('kaku-btn-'+k);
+  KAKU_KINDS.forEach(k=>{
+    const p=document.getElementById('kaku-panel-'+k[0]), b=document.getElementById('kaku-btn-'+k[0]);
     if(!p||!b) return;
-    const open=(k===which && p.style.display!=='block');
+    const open=(k[0]===which && p.style.display!=='block');
     p.style.display=open?'block':'none';
-    b.style.background=open?(k==='success'?'#2e5e3e':'#7a2a22'):'transparent';
-    b.style.color=open?'#fff':(k==='success'?'#7fbf8f':'#e8837f');
+    b.style.background=open?k[3]:'transparent';
+    b.style.color=open?'#fff':k[2];
   });
 }
 function renderKaku(res){
@@ -3480,10 +3543,9 @@ function renderKaku(res){
     return '<div class="card" id="kaku-card" style="margin-top:18px;"><div class="lamp">格の成功・破壊</div>'+head+
       '<div style="margin-top:10px;font-size:14px;opacity:.85;line-height:1.8;">'+esc(res.note)+'</div></div>';
   }
-  const mk=(kind)=>{
+  const mk=(kind,col)=>{
     const rows=res.rows.filter(r=>r.kind===kind);
     const y=rows.filter(r=>r.state==='Y'), m=rows.filter(r=>r.state==='M'), n=rows.filter(r=>r.state==='N');
-    const col=kind==='成功'?'#7fbf8f':'#e8837f';
     const line=(r,mark,opa)=>{
       const det=r.results.map(x=>
         '<div style="font-size:12px;line-height:1.7;opacity:.85;padding-left:1.2em;">'+
@@ -3497,16 +3559,16 @@ function renderKaku(res){
     if(n.length) h+='<details style="margin-top:10px;"><summary style="font-size:12.5px;opacity:.7;cursor:pointer;">該当しない条件（'+n.length+'）</summary>'+n.map(r=>line(r,'×',.6)).join('')+'</details>';
     return {html:h, y:y.length, m:m.length};
   };
-  const S=mk('成功'), P=mk('破壊');
-  const btn=(id,lab,col,o)=>'<button type="button" id="kaku-btn-'+id+'" onclick="kakuToggle(\''+id+'\')" '+
-    'style="font-family:\'Shippori Mincho\',serif;font-size:15px;background:transparent;border:1.5px solid '+col+';color:'+col+';border-radius:10px;padding:10px 20px;cursor:pointer;letter-spacing:.1em;">'+
-    lab+' '+o.y+(o.m?'<span style="font-size:11.5px;opacity:.85;">（要確認'+o.m+'）</span>':'')+'</button>';
+  const parts=KAKU_KINDS.map(k=>({k, o:mk(k[1],k[2])}));
+  const btns=parts.map(p=>'<button type="button" id="kaku-btn-'+p.k[0]+'" onclick="kakuToggle(\''+p.k[0]+'\')" '+
+    'style="font-family:\'Shippori Mincho\',serif;font-size:15px;background:transparent;border:1.5px solid '+p.k[2]+';color:'+p.k[2]+';border-radius:10px;padding:10px 18px;cursor:pointer;letter-spacing:.1em;">'+
+    p.k[1]+' '+p.o.y+(p.o.m?'<span style="font-size:11.5px;opacity:.85;">（要確認'+p.o.m+'）</span>':'')+'</button>').join('');
+  const panels=parts.map(p=>'<div id="kaku-panel-'+p.k[0]+'" style="display:none;margin-top:12px;">'+info+p.o.html+'</div>').join('');
   return '<div class="card" id="kaku-card" style="margin-top:18px;">'+
-    '<div class="lamp">格の成功・破壊</div>'+head+
-    '<div style="margin-top:14px;display:flex;gap:12px;flex-wrap:wrap;">'+btn('success','成功','#7fbf8f',S)+btn('break','破壊','#e8837f',P)+'</div>'+
-    '<div id="kaku-panel-success" style="display:none;margin-top:12px;">'+info+S.html+'</div>'+
-    '<div id="kaku-panel-break" style="display:none;margin-top:12px;">'+info+P.html+'</div>'+
-    '<div style="margin-top:12px;font-size:11.5px;opacity:.6;line-height:1.7;">※本の条件を要約して判定した「たたき台」です。「要確認」は、仮の基準だけでは決められないものです。大過・不及は今後追加します。</div>'+
+    '<div class="lamp">格の成功・破壊・大過・不及</div>'+head+
+    '<div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap;">'+btns+'</div>'+
+    panels+
+    '<div style="margin-top:12px;font-size:11.5px;opacity:.6;line-height:1.7;">※本の条件を要約して判定した「たたき台」です。「要確認」は、仮の基準だけでは決められないものです。</div>'+
     '</div>';
 }
 

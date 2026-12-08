@@ -68,6 +68,12 @@ border-radius:8px;color:var(--kin2);font-size:14px;letter-spacing:.1em;cursor:po
 .save-btn:active{background:rgba(201,164,76,.15);}
 .people-wrap{margin-top:12px;display:flex;flex-wrap:wrap;gap:8px;}
 .people-empty{font-size:12.5px;color:var(--washi);opacity:.45;letter-spacing:.05em;}
+/* 名前検索の枠を、保存用の入力欄と見分けやすくする（2026-11-26 追加） */
+.psearch{flex:1;position:relative;min-width:0;}
+.psearch .psearch-ico{position:absolute;left:12px;top:50%;transform:translateY(-50%);font-size:16px;line-height:1;pointer-events:none;opacity:.9;}
+.psearch input{padding:11px 12px 11px 40px;background:transparent;border:2px solid var(--washi);border-radius:999px;font-size:15px;box-shadow:none;}
+.psearch input::placeholder{color:var(--washi2);opacity:.8;}
+.psearch input:focus{background:transparent;border-color:#fff;box-shadow:0 0 0 4px rgba(241,236,224,.18);}
 .pchip{display:inline-flex;align-items:center;background:rgba(201,164,76,.10);
 border:1px solid rgba(201,164,76,.45);border-radius:999px;padding:8px 12px;
 font-size:13px;color:var(--washi);cursor:pointer;letter-spacing:.03em;}
@@ -586,7 +592,7 @@ table.kgsim th{white-space:nowrap;}
           名前を入力すると、ふりがなは自動で入ります（違っていれば書き換えてください。空欄のままでも保存できます）。
         </div>
         <div style="display:flex;gap:8px;margin-top:10px;align-items:stretch;">
-          <input type="text" id="inp-people-filter" placeholder="名前検索（名前かふりがな）" lang="ja" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" oninput="renderPeople()" oncompositionupdate="setTimeout(renderPeople,0)" style="flex:1;box-sizing:border-box;padding:10px 12px;background:#0f0c0a;border:1px solid rgba(201,164,76,.28);border-radius:8px;color:var(--washi);font-size:14px;">
+          <div class="psearch"><span class="psearch-ico" aria-hidden="true">🔍</span><input type="text" id="inp-people-filter" placeholder="名前で探す（名前かふりがな）" lang="ja" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" oninput="renderPeople()" oncompositionupdate="setTimeout(renderPeople,0)"></div>
           <button type="button" id="btn-people-edit" onclick="togglePeopleEdit()" style="flex:none;padding:10px 14px;background:#0f0c0a;border:1px solid rgba(201,164,76,.4);border-radius:8px;color:var(--kin2);font-size:13px;letter-spacing:.05em;cursor:pointer;white-space:nowrap;">整理する</button>
         </div>
         <div id="people-bulk-bar" style="display:none;margin-top:8px;">
@@ -614,7 +620,7 @@ table.kgsim th{white-space:nowrap;}
 </div>
 <script>
 /* このファイルの版番号。更新するたびに、この行の数字だけを書き換える。 */
-var APP_VERSION = '202610270400';
+var APP_VERSION = '202612090107';
 </script>
 <script>
 /* 開くたびに最新かどうかを確かめる。
@@ -3272,6 +3278,237 @@ function typeHosoku(res){
   }
   return out;
 }
+// ===== 格の成功・破壊の判定（2026-12 追加）=====
+// 本『推命術法の秘訣』243〜249ページの条件に沿って、命式の格が「成功」「破壊」のどれに当たるかを出す。
+// 基準（かぴさんの仮の基準）：
+//   ・格は月支元命（月支の本気の蔵干）で取る（透干は優先しない）。
+//   ・身強身弱はシートの点数（total）。中庸は寄っている側（midType）。
+//   ・数える範囲は、天干（日干を除く）と地支の本気。
+//   ・多い・重い・強い・旺じる＝3つ以上／軽い＝1つ以下で天干にない／その間は「要確認」。
+//   ・「ある」は天干か地支本気に1つ以上。蔵干の中気・余気にだけあるときは「要確認」。
+// 判定の結果は3段階：'Y'＝該当、'M'＝要確認、'N'＝該当しない。
+// 建禄格・月劫格（月支元命が比肩・劫財）は条件が本のこの範囲にないので「対象外」。
+// 大過・不及は未実装（成功・破壊のあとで足す）。
+
+const KAKU_GROUP = {
+  比劫:['比肩','劫財'], 食傷:['食神','傷官'], 財星:['偏財','正財'],
+  官殺:['偏官','正官'], 印星:['偏印','印綬'],
+  食神:['食神'], 傷官:['傷官'], 偏官:['偏官'], 正官:['正官'], 偏印:['偏印']
+};
+// 破・害（シートの既存ロジックにはないので、一般的な表を使う）
+const KAKU_HA  = [['子','酉'],['丑','辰'],['寅','亥'],['卯','午'],['巳','申'],['未','戌']];
+const KAKU_GAI = [['子','未'],['丑','午'],['寅','巳'],['卯','辰'],['申','亥'],['酉','戌']];
+
+function kakuBuildCtx(nK, yP, mP, dP, hP, hUnknown, total, midType){
+  const items = [];
+  const pushStem = (pos,kan)=>{ items.push({pos, type:'干', kan, star:getTsuuhensei(nK,kan)}); };
+  const pushShi  = (pos,shi)=>{ const kan=ZOKAN[shi][0]; items.push({pos, type:'支', shi, kan, star:getTsuuhensei(nK,kan)}); };
+  pushStem('年干',yP.kan); pushStem('月干',mP.kan);
+  if(!hUnknown) pushStem('時干',hP.kan);
+  pushShi('年支',yP.shi); pushShi('月支',mP.shi); pushShi('日支',dP.shi);
+  if(!hUnknown) pushShi('時支',hP.shi);
+
+  const branches = [{pos:'年支',shi:yP.shi},{pos:'月支',shi:mP.shi},{pos:'日支',shi:dP.shi}];
+  if(!hUnknown) branches.push({pos:'時支',shi:hP.shi});
+
+  const band = strengthBand(total, midType);   // 強／弱／中強／中弱
+  const isStrong = (band==='強' || band==='中強');
+  const bandName = total>=TH_MASTER?'身旺':total>=TH_STRONG?'身強':total<=TH_ZETSU?'超身弱':total<=TH_WEAK?'身弱'
+                   :('中庸（'+(midType==='strong'?'身強寄り':'身弱寄り')+'）');
+
+  const monthStar = getTsuuhensei(nK, ZOKAN[mP.shi][0]);
+  const kakuName = ({食神:'食神格',傷官:'傷官格',偏財:'財格',正財:'財格',偏官:'偏官格',正官:'正官格',偏印:'印格',印綬:'印格'})[monthStar] || null;
+
+  // 蔵干の中気・余気（本気以外）にある星
+  const hiddenStars = [];
+  branches.forEach(b=>{ ZOKAN[b.shi].slice(1).forEach(k=>hiddenStars.push(getTsuuhensei(nK,k))); });
+
+  return { nK, items, branches, band, isStrong, bandName, total, midType, monthStar, kakuName,
+           mShi:mP.shi, hiddenStars };
+}
+
+// ---- 星の数え方 ----
+function kCnt(c,g){ const s=KAKU_GROUP[g]; return c.items.filter(i=>s.includes(i.star)).length; }
+function kStem(c,g){ const s=KAKU_GROUP[g]; return c.items.filter(i=>i.type==='干'&&s.includes(i.star)).length; }
+function kHidden(c,g){ const s=KAKU_GROUP[g]; return c.hiddenStars.some(x=>s.includes(x)); }
+function kWhere(c,g){ const s=KAKU_GROUP[g]; const w=c.items.filter(i=>s.includes(i.star)).map(i=>i.pos+i.kan+'('+i.star+')'); return w.length?w.join('・'):'なし'; }
+
+// ---- 述語（それぞれ [状態, 説明] を返す）----
+const KP = {
+  日強:(c)=>[c.isStrong?'Y':'N', '身強身弱：'+c.bandName+'（点数 '+c.total+'）'],
+  日弱:(c)=>[c.isStrong?'N':'Y', '身強身弱：'+c.bandName+'（点数 '+c.total+'）'],
+  多い:(g,lab)=>(c)=>{ const n=kCnt(c,g); return [n>=3?'Y':n===2?'M':'N', (lab||g)+'が多い？ '+n+'個（'+kWhere(c,g)+'）']; },
+  軽い:(g,lab)=>(c)=>{ const n=kCnt(c,g), t=kStem(c,g);
+    const s=(n===0||(n===1&&t===0))?'Y':((n===1&&t>=1)||n===2)?'M':'N';
+    return [s,(lab||g)+'が軽い？ '+n+'個（'+kWhere(c,g)+'）']; },
+  ある:(g,lab)=>(c)=>{ const n=kCnt(c,g); const s=n>=1?'Y':(kHidden(c,g)?'M':'N');
+    return [s,(lab||g)+'がある？ '+(n>=1?kWhere(c,g):(s==='M'?'蔵干の中気・余気にだけある':'なし'))]; },
+  ない:(g,lab)=>(c)=>{ const [s,t]=KP.ある(g,lab)(c); return [s==='Y'?'N':s==='N'?'Y':'M',(lab||g)+'がない？ '+t.replace(/^.*？ /,'')]; },
+  透る:(g,lab)=>(c)=>{ const t=kStem(c,g); return [t>=1?'Y':'N',(lab||g)+'が天干に透る？ '+(t>=1?kWhere(c,g):'天干にない')]; },
+  // 日干を守る：印星（財格は印星・比劫）が2つ以上、または天干に出ている＝該当。地支本気に1つだけ＝要確認
+  守る:(gs,lab)=>(c)=>{
+    const n=gs.reduce((a,g)=>a+kCnt(c,g),0), t=gs.reduce((a,g)=>a+kStem(c,g),0);
+    const s=(n>=2||t>=1)?'Y':(n===1?'M':(gs.some(g=>kHidden(c,g))?'M':'N'));
+    return [s,(lab||gs.join('・'))+'が日干を守る？ '+gs.map(g=>kWhere(c,g)).join(' / ')]; },
+  官殺混雑:(c)=>{ const a=kCnt(c,'正官'), b=kCnt(c,'偏官');
+    const s=(a>=1&&b>=1)?'Y':((a>=1&&kHidden(c,'偏官'))||(b>=1&&kHidden(c,'正官')))?'M':'N';
+    return [s,'官殺混雑？ 正官'+a+'個・偏官'+b+'個']; },
+  非官殺混雑:(c)=>{ const [s,t]=KP.官殺混雑(c); return [s==='Y'?'N':s==='N'?'Y':'M',t]; },
+  // 星の刑・冲・破・害：月支元命の星＝月支。月支と隣り合う支との関係なら該当、離れた支なら要確認。
+  刑冲破害:(g,lab,monthOnly)=>(c)=>{
+    const B=c.branches, s=KAKU_GROUP[g]; const hits=[];
+    const rel=(a,b)=>{ const r=[];
+      if(CHUU[a]===b) r.push('冲');
+      if(a!==b && (KEI[a]||[]).includes(b)) r.push('刑');
+      if(a===b && JIKEI.includes(a)) r.push('自刑');
+      if(KAKU_HA.some(p=>(p[0]===a&&p[1]===b)||(p[1]===a&&p[0]===b))) r.push('破');
+      if(KAKU_GAI.some(p=>(p[0]===a&&p[1]===b)||(p[1]===a&&p[0]===b))) r.push('害');
+      return r; };
+    B.forEach((x,i)=>{
+      const isTarget = monthOnly ? (x.pos==='月支') : s.includes(getTsuuhensei(c.nK,ZOKAN[x.shi][0]));
+      if(!isTarget) return;
+      B.forEach((y,j)=>{ if(i===j) return; const r=rel(x.shi,y.shi); if(!r.length) return;
+        hits.push({tgt:x, other:y, r, adj:Math.abs(i-j)===1, month:x.pos==='月支'}); });
+    });
+    if(!hits.length) return ['N',(lab||g)+'が刑・冲・破・害にあう？ あてはまる関係なし'];
+    const strong=hits.some(h=>h.month&&h.adj);
+    const txt=hits.map(h=>h.tgt.pos+h.tgt.shi+'×'+h.other.pos+h.other.shi+'の'+h.r.join('・')+(h.adj?'（隣り合い）':'（離れている）')).join('、');
+    return [strong?'Y':'M',(lab||g)+'が刑・冲・破・害にあう？ '+txt]; },
+  従格でない:(c)=>['M','従格（外格）にならないか：従格の判定はまだ入っていないので、本で確認してください'],
+  均等:(c)=>[(c.midType && kCnt(c,'偏官')>=1)?'M':'N','日干と殺の強弱が均等？ '+(c.midType?'中庸なので近いかもしれません（要確認）':'中庸ではないので均等とは言いにくい')]
+};
+
+// 状態のまとめ：1つでもNならN、なければ1つでもMならM、全部YならY
+function kakuAnd(rs){ if(rs.some(r=>r[0]==='N')) return 'N'; if(rs.some(r=>r[0]==='M')) return 'M'; return 'Y'; }
+
+// ---- 条件表（成功・破壊のみ）----
+// 各条件：[ 区分, 条件の要約, ページ, [述語…] ]
+function kakuRules(kaku){
+  switch(kaku){
+  case '食神格': return [
+    ['成功','日強、食神も強い、財星がある','244',[KP.日強,KP.多い('食神'),KP.ある('財星')]],
+    ['成功','日強、殺も強い、食神が殺を制している、財星を見ない','244',[KP.日強,KP.多い('偏官','殺'),KP.ある('食神'),KP.ない('財星')]],
+    ['成功','日弱、食神の洩気が大過でも、印星が日干を守っている','244',[KP.日弱,KP.守る(['印星'])]],
+    ['破壊','日強、食神が軽い、偏印がある','244',[KP.日強,KP.軽い('食神'),KP.ある('偏印')]],
+    ['破壊','日弱、食神が財星を生じ、さらに殺が天干に透る','244',[KP.日弱,KP.ある('食神'),KP.ある('財星'),KP.透る('偏官','殺')]],
+    ['破壊','月支元命の食神が刑・冲・破・害にあう','244',[KP.刑冲破害('食神','月支元命の食神',true)]]
+  ];
+  case '傷官格': return [
+    ['成功','日強、傷官が財星を生じている','245',[KP.日強,KP.ある('傷官'),KP.ある('財星')]],
+    ['成功','日弱、傷官の洩気があるが、印星が日干を守っている','245',[KP.日弱,KP.守る(['印星'])]],
+    ['成功','日弱、傷官が旺じ、殺と印星が天干に透っている','245',[KP.日弱,KP.多い('傷官'),KP.透る('偏官','殺'),KP.透る('印星')]],
+    ['破壊','正官がある','245',[KP.ある('正官')]],
+    ['破壊','日弱、財星が多い','245',[KP.日弱,KP.多い('財星')]],
+    ['破壊','日強、傷官が軽く、印星を見る','245',[KP.日強,KP.軽い('傷官'),KP.ある('印星')]],
+    ['破壊','月支元命の傷官が刑・冲・破・害にあう','245',[KP.刑冲破害('傷官','月支元命の傷官',true)]]
+  ];
+  case '財格': return [
+    ['成功','日強、財星も強い、さらに官星をもつ','245',[KP.日強,KP.多い('財星'),KP.ある('官殺','官星')]],
+    ['成功','日強、財星が弱く、食傷が財星を生じている','246',[KP.日強,KP.軽い('財星'),KP.ある('食傷')]],
+    ['成功','日弱、財星が強く、印星・比劫が日干を守っている','246',[KP.日弱,KP.多い('財星'),KP.守る(['印星','比劫'],'印星・比劫')]],
+    ['破壊','日強、財星が弱く、比劫が重なって重い','246',[KP.日強,KP.軽い('財星'),KP.多い('比劫')]],
+    ['破壊','日弱、官殺が重く、財星があって官殺をさらに生じている','246',[KP.日弱,KP.多い('官殺'),KP.ある('財星')]],
+    ['破壊','財星が刑・冲・破・害にあう','246',[KP.刑冲破害('財星','財星')]]
+  ];
+  case '偏官格': return [
+    ['成功','身強、殺がある','246',[KP.日強,KP.ある('偏官','殺')]],
+    ['成功','日強、殺も旺じ、食神が殺を制している','247',[KP.日強,KP.多い('偏官','殺'),KP.ある('食神')]],
+    ['成功','日弱、殺が旺じていても、印星が日干を守っている','247',[KP.日弱,KP.守る(['印星'])]],
+    ['成功','日干と殺の強弱が均等で、官殺混雑でない','247',[KP.均等,KP.非官殺混雑]],
+    ['破壊','日弱、「従格」（外格）とならない','247',[KP.日弱,KP.従格でない]],
+    ['破壊','殺が刑・冲・破・害にあう','247',[KP.刑冲破害('偏官','殺')]],
+    ['破壊','財星が殺を生じ、それを制する星がない','247',[KP.ある('財星'),KP.ある('偏官','殺'),KP.ない('食神')]]
+  ];
+  case '正官格': return [
+    ['成功','日強、財星があって正官を生じている','247',[KP.日強,KP.ある('財星')]],
+    ['成功','日弱、正官が強く、印星があって日干を守っている','248',[KP.日弱,KP.多い('正官'),KP.守る(['印星'])]],
+    ['成功','官殺が混雑していない','248',[KP.非官殺混雑]],
+    ['破壊','官殺が混雑している','248',[KP.官殺混雑]],
+    ['破壊','傷官があって、印星がない','248',[KP.ある('傷官'),KP.ない('印星')]],
+    ['破壊','正官が刑・冲・破・害にあう','248',[KP.刑冲破害('正官','正官')]]
+  ];
+  case '印格': return [
+    ['成功','日強、印星が軽く、官殺がある','248〜249',[KP.日強,KP.軽い('印星'),KP.ある('官殺')]],
+    ['成功','日強、印星も強い、食傷がある','249',[KP.日強,KP.多い('印星'),KP.ある('食傷')]],
+    ['成功','日強、印星も強い、財星に力がある','249',[KP.日強,KP.多い('印星'),KP.多い('財星')]],
+    ['破壊','日弱、印星が軽く、さらに財星があって印星を剋している','249',[KP.日弱,KP.軽い('印星'),KP.ある('財星')]],
+    ['破壊','日弱、印星が軽く、官殺が多い','249',[KP.日弱,KP.軽い('印星'),KP.多い('官殺')]],
+    ['破壊','印星が刑・冲・破・害にあっている','249',[KP.刑冲破害('印星','印星')]]
+  ];
+  }
+  return [];
+}
+
+// ---- 判定の本体 ----
+function judgeKaku(nK,yP,mP,dP,hP,hUnknown,total,midType){
+  const c=kakuBuildCtx(nK,yP,mP,dP,hP,hUnknown,total,midType);
+  if(!c.kakuName){
+    return { ctx:c, kaku:null, rows:[],
+      note:'月支元命が'+c.monthStar+'のため、建禄格・月劫格にあたります。この格の条件は本の244〜249ページにないので、判定の対象外です。' };
+  }
+  const rows=kakuRules(c.kakuName).map(r=>{
+    const results=r[3].map(f=>f(c));
+    return { kind:r[0], text:r[1], page:r[2], state:kakuAnd(results), results };
+  });
+  return { ctx:c, kaku:c.kakuName, rows, note:null };
+}
+
+// ---- 表示 ----
+function kakuToggle(which){
+  ['success','break'].forEach(k=>{
+    const p=document.getElementById('kaku-panel-'+k), b=document.getElementById('kaku-btn-'+k);
+    if(!p||!b) return;
+    const open=(k===which && p.style.display!=='block');
+    p.style.display=open?'block':'none';
+    b.style.background=open?(k==='success'?'#2e5e3e':'#7a2a22'):'transparent';
+    b.style.color=open?'#fff':(k==='success'?'#7fbf8f':'#e8837f');
+  });
+}
+function renderKaku(res){
+  const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+  const c=res.ctx;
+  const cntLine=['比劫','食傷','財星','官殺','印星'].map(g=>g+kCnt(c,g)).join('　');
+  const head=
+    '<div style="font-size:13.5px;line-height:1.9;color:var(--washi2);">'+
+      '月支 '+esc(c.mShi)+'（本気 '+esc(ZOKAN[c.mShi][0])+'）＝<b style="color:var(--kin2);">'+esc(c.monthStar)+'</b>'+
+      (res.kaku?' → <b style="color:var(--kin2);">'+esc(res.kaku)+'</b>':'')+'<br>'+
+      '日干の強弱：'+esc(c.bandName)+'（点数 '+c.total+'）<br>'+
+      '星の数（天干＋地支本気）：'+esc(cntLine)+
+    '</div>';
+  if(!res.kaku){
+    return '<div class="card" id="kaku-card" style="margin-top:18px;"><div class="lamp">格の成功・破壊</div>'+head+
+      '<div style="margin-top:10px;font-size:14px;opacity:.85;line-height:1.8;">'+esc(res.note)+'</div></div>';
+  }
+  const mk=(kind)=>{
+    const rows=res.rows.filter(r=>r.kind===kind);
+    const y=rows.filter(r=>r.state==='Y'), m=rows.filter(r=>r.state==='M'), n=rows.filter(r=>r.state==='N');
+    const col=kind==='成功'?'#7fbf8f':'#e8837f';
+    const line=(r,mark,opa)=>{
+      const det=r.results.map(x=>
+        '<div style="font-size:12px;line-height:1.7;opacity:.85;padding-left:1.2em;">'+
+        (x[0]==='Y'?'○ ':x[0]==='M'?'△ ':'× ')+esc(x[1])+'</div>').join('');
+      return '<div style="margin:8px 0;opacity:'+opa+';"><div style="font-size:14.5px;line-height:1.7;"><b style="color:'+col+';">'+mark+'</b> '+
+        esc(r.text)+' <span style="font-size:11.5px;opacity:.6;">（'+r.page+'ページ）</span></div>'+det+'</div>';
+    };
+    let h='';
+    h+=y.length?y.map(r=>line(r,'該当',1)).join(''):'<div style="opacity:.7;margin:8px 0;font-size:14px;">該当する条件はありません。</div>';
+    if(m.length) h+='<div style="margin-top:10px;font-size:13px;color:var(--kin);">要確認（判断が分かれるもの）</div>'+m.map(r=>line(r,'要確認',1)).join('');
+    if(n.length) h+='<details style="margin-top:10px;"><summary style="font-size:12.5px;opacity:.7;cursor:pointer;">該当しない条件（'+n.length+'）</summary>'+n.map(r=>line(r,'×',.6)).join('')+'</details>';
+    return {html:h, y:y.length, m:m.length};
+  };
+  const S=mk('成功'), P=mk('破壊');
+  const btn=(id,lab,col,o)=>'<button type="button" id="kaku-btn-'+id+'" onclick="kakuToggle(\''+id+'\')" '+
+    'style="font-family:\'Shippori Mincho\',serif;font-size:15px;background:transparent;border:1.5px solid '+col+';color:'+col+';border-radius:10px;padding:10px 20px;cursor:pointer;letter-spacing:.1em;">'+
+    lab+' '+o.y+(o.m?'<span style="font-size:11.5px;opacity:.85;">（要確認'+o.m+'）</span>':'')+'</button>';
+  return '<div class="card" id="kaku-card" style="margin-top:18px;">'+
+    '<div class="lamp">格の成功・破壊</div>'+head+
+    '<div style="margin-top:14px;display:flex;gap:12px;flex-wrap:wrap;">'+btn('success','成功','#7fbf8f',S)+btn('break','破壊','#e8837f',P)+'</div>'+
+    '<div id="kaku-panel-success" style="display:none;margin-top:12px;">'+S.html+'</div>'+
+    '<div id="kaku-panel-break" style="display:none;margin-top:12px;">'+P.html+'</div>'+
+    '<div style="margin-top:12px;font-size:11.5px;opacity:.6;line-height:1.7;">※本の条件を要約して判定した「たたき台」です。「要確認」は、仮の基準だけでは決められないものです。大過・不及は今後追加します。</div>'+
+    '</div>';
+}
+
 function renderType(res){
   if(!res) return '';
   const t = res.type, ctx = res.ctx;
@@ -3408,6 +3645,16 @@ const TYPES = [
     lead:'火が三つ以上あって食傷大過で日干は弱い',
     seijo:'食傷が強いので頭の回転が速く、聡明で物事の理非を知り、学を好み社会的な活躍をする。然し身弱となる時は、却って智によって失敗し表面を飾り虚栄的（火の現象）な傾向が強くなる。'
         + '<br>※火が多いことで日干の甲・乙の木を漏気させるだけではなく、旺火によって日干自身の木に火が燃え移って焚き木、即ち「焚木」となる災い。',
+    kaisetsu:{
+      sum:'火（食傷）が多すぎて、木が燃えかけている人です。',
+      items:[
+        ['頭の回転が速い','食傷（火）は知恵・表現の星。多いと冴える'],
+        ['学ぶことが好き','火は、才能や学びが外に出る五行'],
+        ['知恵に頼って失敗しやすい','日干の木が弱いのに火が多く、力が足りないまま知恵だけが先に出る'],
+        ['見栄を張りやすい','火は華やかさの五行。多いと見せたくなる']
+      ],
+      note:'水（印）で火を制しながら木を育て、土（財）で火の力を逃がせば、安定します。'
+    },
     kishin:[
       { gogyo:'水', hoshi:'印星',
         text:'があれば火（食傷）を制して木は枯れず。'
@@ -3491,6 +3738,15 @@ const TYPES = [
     cond: ctx => ctx.taika.length === 0 && (ctx.band === '強' || ctx.band === '中強'),
     lead:'日干の木が強い命式',
     seijo:'慈悲人情厚く大人しく誠実。悪を憎み善を好む人で、悪に対して立ち向かう気概がある。',
+    kaisetsu:{
+      sum:'木（自分）が元気に育っていて、バランスのよい人です。',
+      items:[
+        ['思いやりがあり誠実','木は「仁（思いやり）」の五行。強く育つと穏やかさが出る'],
+        ['悪に立ち向かう気概','強い木は、曲がったことに屈しない'],
+        ['おとなしい','木は伸びる力を内に持ち、自分から争わない']
+      ],
+      note:'土（財）で根を固め、金（官）で形を整え、火（食傷）で才能を出せば、さらに伸びます。'
+    },
     kishin:[
       { gogyo:'土', hoshi:'財',
         text:'があれば根を固めて安定。'
@@ -3678,6 +3934,16 @@ const TYPES = [
               || (ctx.taika.length === 0 && (ctx.band === '強' || ctx.band === '中強')),
     lead:'火が強い命',
     seijo:'物事全てに派手好みで陽気。セッカチですが悪意なし。文章巧みなれど学力に欠けやすい。',
+    kaisetsu:{
+      sum:'火（自分）が盛んに燃えている人です。',
+      items:[
+        ['派手好みで陽気','火は明るく華やぐ五行'],
+        ['せっかち','火は勢いよく燃えるように、気が早い'],
+        ['悪気はない','火は表に出るぶん、裏表がない'],
+        ['文章は巧みだが、学力に欠けやすい','表現の火は強いが、勢いが先に立って、じっくり積み上げる力が少ない']
+      ],
+      note:'金（財）で力を使い、水（官）で整え、土（食傷）で落ち着かせると、強さが活きます。'
+    },
     kishin:[
       { gogyo:'金', hoshi:'財星',
         text:'があれば財運に恵まれ。'
@@ -3860,6 +4126,14 @@ const TYPES = [
               || (ctx.taika.length === 0 && (ctx.band === '強' || ctx.band === '中強')),
     lead:'日干の土が強いとか多い命',
     seijo:'神仏を信仰する意が強く、処世上信用と責任を重視する。全て物事に円満で重厚な人柄です。',
+    kaisetsu:{
+      sum:'土（自分）が厚く、どっしりしている人です。',
+      items:[
+        ['信仰心があり、信用と責任を重んじる','土は「信」の五行。強いと誠実さが出る'],
+        ['物事に円満で、重厚','土は大地のように、何でも受け止める']
+      ],
+      note:'水（財）・木（官）・金（食傷）を使うと、力が活きます。'
+    },
     kishin:[
       { gogyo:'水', hoshi:'財星', text:'があれば資産を得られ。' },
       { gogyo:'木', hoshi:'官星', text:'があればよい仕事が出来る。' },
@@ -4039,6 +4313,15 @@ const TYPES = [
               || (ctx.taika.length === 0 && (ctx.band === '強' || ctx.band === '中強')),
     lead:'日干の金が強い命',
     seijo:'人格と義理固く、責任感と全て規律正しいところがある。何となく威厳もあり決断と実行力あり。清廉潔白の士にして武人的な気質あり。',
+    kaisetsu:{
+      sum:'金（自分）が固く強い人です。',
+      items:[
+        ['義理が固く、規律正しい','金は「義」の五行。強いと筋を通す'],
+        ['威厳があり、決断力と実行力がある','金は刃物のように切れ味がよい'],
+        ['清廉潔白で、武人のよう','金は余計なものを削ぎ落とす五行']
+      ],
+      note:'木（財）・火（官）・水（食傷）を使うと、強さが活きます。'
+    },
     kishin:[
       { gogyo:'木', hoshi:'財星', text:'があれば財に恵まれる。' },
       { gogyo:'火', hoshi:'官星', text:'があれば名誉あり。' },
@@ -4220,6 +4503,16 @@ const TYPES = [
               || (ctx.taika.length === 0 && (ctx.band === '強' || ctx.band === '中強')),
     lead:'水が強い命',
     seijo:'知恵に長け思慮深く、物事の道理を良く見抜く。柔軟にして機転が利き、環境の変化にも順応する。弁舌さわやかで人との交流も広い。ただし流動性ゆえに一所に留まりにくく、内心は人に掴ませない。',
+    kaisetsu:{
+      sum:'水（自分）が豊かで、しっかり流れている人です。',
+      items:[
+        ['知恵があり、思慮深い','水は「智」の五行。強いと、物事の筋を見抜く'],
+        ['柔軟で機転が利く','水は形を変えて流れる。強いと対応力が高い'],
+        ['交流が広い','水は低いところへ流れて、あちこちに行き渡る'],
+        ['内心は人に見せない','水は深く、底が見えにくい']
+      ],
+      note:'土（官）で堤防を作って流れを整え、木（食傷）で力を形にし、火（財）で成果を得れば、活きます。'
+    },
     kishin:[
       { gogyo:'火', hoshi:'財星',
         text:'があれば財運に恵まれる。'
@@ -4462,6 +4755,19 @@ function hakakuAges(kagoGogyo, allRounds){
   return { breakerGogyo, hits };
 }
 
+const KANGO_WHY = {
+  '甲己化土':'甲（陽の木）と己（陰の土）は、陽と陰が引き合う「合」の関係です。木が土を剋す間柄ですが、陰陽の結びつきで、条件がそろうと土に化けると読みます。「中正の合」は、土が中央を表し、偏りがないことから言われます。',
+  '乙庚化金':'乙（陰の木）と庚（陽の金）が引き合う合です。金が木を剋す間柄ですが、陰陽の結びつきで、条件がそろうと金に化けると読みます。「仁義の合」は、木が「仁」、金が「義」を表すことから言われます。',
+  '丙辛化水':'丙（陽の火）と辛（陰の金）が引き合う合です。火が金を剋す間柄ですが、陰陽の結びつきで、条件がそろうと水に化けると読みます。「威制の合」は、丙の威勢が辛を制する形から言われます。',
+  '丁壬化木':'丁（陰の火）と壬（陽の水）が引き合う合です。水が火を剋す間柄ですが、陰陽の結びつきで、条件がそろうと木に化けると読みます。「淫欲の合」は、情が深く結びつきやすい組み合わせとされることから言われます。',
+  '戊癸化火':'戊（陽の土）と癸（陰の水）が引き合う合です。土が水を剋す間柄ですが、陰陽の結びつきで、条件がそろうと火に化けると読みます。「無情の合」は、釣り合いが悪く、情が薄くなりやすい組み合わせとされることから言われます。'
+};
+const KANGO_RANK_WHY = {
+  '真化':'生まれた月（か時）の支が、化ける先の五行の気を持っているので、合が成立して、本当にその五行に化けると読みます。',
+  '準':'化ける先の五行を助ける気が月・時の支にあるので、化ける形に準ずると読みます。',
+  '嫌':'化ける先の五行を剋したり、剋されたりする気が月・時の支にあるので、化けるのが妨げられて、合の力が乱れると読みます。',
+  '':'月・時の支に化ける先の気がないので、化けずに、合だけが残る形と読みます。'
+};
 function renderKango(list, allRounds){
   if(!list || !list.length) return '';
 
@@ -4516,6 +4822,7 @@ function renderKango(list, allRounds){
       + '</div>'
       + '<div class="kg-name">'+D.pair+'　「'+D.alias+'」</div>'
       + '<div class="kg-sei">'+D.seishitsu+'</div>'
+      + '<div class="kg-sei" style="font-size:13px;opacity:.85;">なぜ：'+(KANGO_WHY[D.pair]||'')+' '+(KANGO_RANK_WHY[(k.rank==='真化'||k.rank==='準'||k.rank==='嫌')?k.rank:'']||'')+'</div>'
       + '<div class="kg-shis">'+shiRows+'</div>'
       + body
       + haku
@@ -4675,6 +4982,18 @@ const KUUBOU_GETSU_TXT =
   + '一人の時間を大切にし、自分なりの心のよりどころを持つと落ち着く。';
 // 2026-10-08 追加：通変星ごとの「ひとこと」（本の文章をやわらかく一行にしたもの）。
 // 本の文章は「▼ 本の文章」を押したときだけ開く。救いはいつも出す。
+const KUUBOU_WHY = {
+  比肩:'比肩は、自分と同じ五行の星で、財星（男性にとって父・妻）を剋す関係です。空亡で力が空回りすると、その関係に影響が出やすいと読みます。',
+  劫財:'劫財は、兄弟や仲間を表す星です。空亡で力が空になると、仲間との関わりが不安定になりやすいと読みます。',
+  食神:'食神は「食べる・養う」ことを表す星です。空亡で力が空になると、健康や、母からの養い（愛情）に影響が出やすいと読みます。',
+  傷官:'年柱は先祖や生家を表す位置です。そこにある傷官が空亡すると、先祖や家とのつながりが薄くなりやすいと読みます。',
+  偏財:'偏財は、父や、流れるお金を表す星です。空亡で力が空になると、父との縁やお金の出入りが安定しにくいと読みます。',
+  正財:'正財は、安定した財（男性にとっては妻）を表す星です。空亡で力が空になると、財の安定が長続きしにくいと読みます。',
+  偏官:'偏官は、上からの引き立てや圧力（女性にとっては夫）を表す星です。空亡で力が空になると、引き立てを受けにくいと読みます。',
+  正官:'正官は、地位・評価（女性にとっては夫）を表す星です。空亡で力が空になると、評価や夫との縁に影響が出やすいと読みます。',
+  印綬:'印綬は、母や、親から受け取るものを表す星です。空亡で力が空になると、受け継ぐものや母との縁が弱くなりやすいと読みます。',
+  偏印:'偏印は、先祖や家から受け継ぐもの、学びを表す星の一つです。空亡で力が空になると、受け継ぐ縁が続きにくいと読みます。'
+};
 const KUUBOU_SHORT = {
   比肩:'自分の力が空回りしやすく、父や配偶者との縁に影響が出やすい。',
   劫財:'兄弟や仲間との関係で苦労しやすく、付き合い方に注意が要る。',
@@ -4710,6 +5029,7 @@ function renderKuubou(res){
       + '<div class="kb-head"><b>' + x.part + ' ' + x.kan + '</b>'
       +   '<span class="kb-tsu">' + x.tsuuhen + '</span></div>'
       + '<div class="kb-body">' + (KUUBOU_SHORT[x.tsuuhen] || '') + '</div>'
+      + (KUUBOU_WHY[x.tsuuhen] ? '<div class="kb-body" style="font-size:13px;opacity:.85;">なぜ：' + KUUBOU_WHY[x.tsuuhen] + '</div>' : '')
       + (D.save ? '<div class="kb-save">救い　' + D.save + '</div>' : '')
       + (full ? '<details style="margin-top:4px;"><summary style="cursor:pointer;font-size:12px;color:var(--kin2);list-style:none;opacity:.85;">▼ 本の文章</summary>' + full + '</details>' : '')
       + '</div>';
@@ -5206,8 +5526,7 @@ function calculate(){
           const b2 = (function(){const a=kiOf(k2,R2.kan), b=kiOf(R2.kan,k2); return a==='○'?(b==='✕'?'吉寄り':'吉'):a==='✕'?(b==='○'?'凶寄り':'凶'):(b==='○'?'吉寄り':b==='✕'?'凶寄り':'中立');})();
           const kc = mKi==='○'?'#7fb3e8':mKi==='✕'?'#e8837f':'#b0a898';
           return '<div style="margin-top:8px;font-size:13px;padding:6px 10px;border:1px dashed rgba(236,227,208,.3);border-radius:6px;">'+
-            '<b>次</b>：'+st2+'年〜 '+lab+' → 主役 '+(uk2?R2.kan:R2.shi+'（'+k2+'）')+'＝'+nameT(mk)+
-            '（<span style="color:'+kc+';">'+(mKi==='○'?'喜神':mKi==='✕'?'忌神':'中立')+'</span>）　目安：<b>'+b2+'</b></div>';
+            '<b>次</b>：'+st2+'年〜 '+lab+' → 地支 '+R2.shi+'（'+k2+'）＝'+(kiOf(k2,R2.kan)==='○'?'喜神':kiOf(k2,R2.kan)==='✕'?'忌神':'中立')+'・天干 '+R2.kan+'＝'+(kiOf(R2.kan,k2)==='○'?'喜神':kiOf(R2.kan,k2)==='✕'?'忌神':'中立')+'　目安：<b>'+b2+'</b></div>';
         }catch(e){ return ''; }
       })();
       const startAge=(R.dispAge!=null?R.dispAge:R.age);
@@ -5216,11 +5535,9 @@ function calculate(){
         '<div style="font-size:15px;font-weight:700;color:var(--kin2);margin-bottom:8px;">今の大運：'+R.kan+R.shi+'（'+startAge+'歳〜・'+R.startYear+'年〜）'+'</div>'+
         shinLine+
         '<div style="font-size:14px;line-height:1.8;color:var(--washi);">'+
-          '<div><b>干支の種類（参考）</b>：'+type+'（'+(useKan?'天干':'地支')+'で読む'+(type==='専旺干支'?'。天干・地支どちらでも同じ':'')+'）</div>'+
-          roleRow('主役', (useKan?'天干':'地支'), (useKan?R.kan:R.shi), (useKan?'':mainKan), mainT, mainKi, true)+
-          (type!=='専旺干支'?roleRow('脇役', (useKan?'地支':'天干'), (useKan?R.shi:R.kan), (useKan?subKan:''), subT, subKi, false):'')+
-          (hasSub?'<div style="font-size:13px;opacity:.85;margin:-2px 0 6px 4px;">'+subNote+'</div>':'')+
-          '<div style="font-size:12px;opacity:.75;margin:0 0 6px 4px;">主役・脇役は参考です。総合は季節優先（地支6割・天干4割）で決めています。</div>'+
+          roleRow('地支', '季節・6割', R.shi, shiKan, nameT(shiKan), shiKi, true)+
+          roleRow('天干', '補助・4割', R.kan, '', nameT(R.kan), kanKi, false)+
+          '<div style="font-size:12px;opacity:.7;margin:2px 0 6px 4px;">干支の種類：'+type+'</div>'+
           '<div style="margin-top:6px;"><b>地支の関係（注意点）</b>：'+(shake.length?'<ul style="margin:4px 0 0 1.2em;padding:0;">'+shake.map(li).join('')+'</ul>':'特になし')+'</div>'+
           (good.length?'<div><b>良い関係</b>：<ul style="margin:4px 0 0 1.2em;padding:0;">'+good.map(li).join('')+'</ul></div>':'')+
           '<div style="margin-top:8px;padding:8px 10px;border-left:3px solid var(--kin);background:rgba(201,164,76,.07);"><b>総合</b>：'+sum+'</div>'+
@@ -5803,6 +6120,8 @@ function calculate(){
           '</div>';
       })()}
     </div>
+    <!-- 格の成功・破壊（2026-12 追加）：命式のすぐ下 -->
+    ${(function(){try{return renderKaku(judgeKaku(nK,yP,mP,dP,hP,hUnknown,total,midType));}catch(e){console.error('格判定',e);return '';}})()}
     <!-- 命式タイプカード：八字命式（再表示）のすぐ下に置く（2026-09-06 移動）-->
     ${renderType(judgeType(nK, total, midType, yP, mP, dP, hP, hUnknown, ZK_ADOPT))}
     ${renderKuubou(judgeKuubou(kuubou, nK,
@@ -6084,7 +6403,9 @@ const SJ_GLYPH={Sun:'☉',Moon:'☽',Mercury:'☿',Venus:'♀',Mars:'♂',Jupite
 const SJ_NAME ={Sun:'太陽',Moon:'月',Mercury:'水星',Venus:'金星',Mars:'火星',Jupiter:'木星',Saturn:'土星',Uranus:'天王星',Neptune:'海王星',Pluto:'冥王星'};
 const SJ_SIGN =['♈','♉','♊','♋','♌','♍','♎','♏','♐','♑','♒','♓'];
 const SJ_SIGNJP=['牡羊','牡牛','双子','蟹','獅子','乙女','天秤','蠍','射手','山羊','水瓶','魚'];
-const SJ_HARD =[[0,'合','☌',8],[90,'スクエア','□',6],[180,'オポジション','☍',8]];
+// スクエアのオーブは3度（2026-11-26 改訂、かぴさんの判断：6度→3度）。合・オポジションは8度のまま。
+const SJ_SQ_ORB=3;
+const SJ_HARD =[[0,'合','☌',8],[90,'スクエア','□',SJ_SQ_ORB],[180,'オポジション','☍',8]];
 // 凶角の種類ごとに線の色を分ける（2026-08-25 追加）。
 // 「N土星がTの何と90度なのか」が色だけで分かるように、角度の種類で固定の色を割り当てる。
 // オポジション(☍)は当初、月柱天戦地冲と同じ紫(#c78fff)にしていたが、
@@ -6270,7 +6591,7 @@ function sjNatalOpp(natal){
   return r;
 }
 
-// Tスクエアの検出（オーブ：スクエア6°・オポジション8°）
+// Tスクエアの検出（オーブ：スクエア3°・オポジション8°）
 //   ① ネイタルのオポジションに、トランジットが90°で乗る（頂点＝トランジット）
 //   ② トランジットとネイタルのオポジションに、別のネイタルが90°で乗る（頂点＝ネイタル）
 function sjTsquares(natal,date,natOpp){
@@ -6284,7 +6605,7 @@ function sjTsquares(natal,date,natOpp){
       // 外惑星どうしだけで組むものは頻度が高く個人差が出にくいため対象外にする、という判断。
       if(a!=='Sun'&&a!=='Moon'&&b!=='Sun'&&b!=='Moon') return;
       const s1=Math.abs(sjSep(tr[t],natal[a])-90), s2=Math.abs(sjSep(tr[t],natal[b])-90);
-      if(s1<=6&&s2<=6) res.push({apex:'T'+SJ_NAME[t],base:'N'+SJ_NAME[a]+'☍N'+SJ_NAME[b],
+      if(s1<=SJ_SQ_ORB&&s2<=SJ_SQ_ORB) res.push({apex:'T'+SJ_NAME[t],base:'N'+SJ_NAME[a]+'☍N'+SJ_NAME[b],
         slow:SJ_SLOW.includes(t), orb:Math.max(s1,s2,orb)});
     });
   });
@@ -6298,7 +6619,7 @@ function sjTsquares(natal,date,natOpp){
         // 同上：太陽か月が絡むものだけ（2026-08-26 追加）
         if(c!=='Sun'&&c!=='Moon'&&a!=='Sun'&&a!=='Moon') return;
         const s1=Math.abs(sjSep(natal[c],tr[t])-90), s2=Math.abs(sjSep(natal[c],natal[a])-90);
-        if(s1<=6&&s2<=6) res.push({apex:'N'+SJ_NAME[c],base:'T'+SJ_NAME[t]+'☍N'+SJ_NAME[a],
+        if(s1<=SJ_SQ_ORB&&s2<=SJ_SQ_ORB) res.push({apex:'N'+SJ_NAME[c],base:'T'+SJ_NAME[t]+'☍N'+SJ_NAME[a],
           slow:SJ_SLOW.includes(t), orb:Math.max(s1,s2)});
       });
     });
@@ -6326,7 +6647,7 @@ function sjGrandCross(natal,date,natOpp){
     if(![A.a,A.b,B.a,B.b].some(x=>x==='NSun'||x==='NMoon')) continue;
     const s1=Math.abs(sjSep(pos(A.a),pos(B.a))-90);
     const s2=Math.abs(sjSep(pos(A.a),pos(B.b))-90);
-    if(s1<=6&&s2<=6){
+    if(s1<=SJ_SQ_ORB&&s2<=SJ_SQ_ORB){
       const nm=x=>(x[0]==='T'?'T':'N')+SJ_NAME[x.slice(1)];
       res.push({label:nm(A.a)+'☍'+nm(A.b)+' × '+nm(B.a)+'☍'+nm(B.b),
         orb:Math.max(A.orb,B.orb,s1,s2),

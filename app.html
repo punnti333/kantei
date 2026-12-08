@@ -620,7 +620,7 @@ table.kgsim th{white-space:nowrap;}
 </div>
 <script>
 /* このファイルの版番号。更新するたびに、この行の数字だけを書き換える。 */
-var APP_VERSION = '202612090255';
+var APP_VERSION = '202612090305';
 </script>
 <script>
 /* 開くたびに最新かどうかを確かめる。
@@ -3336,8 +3336,11 @@ function kWhere(c,g){ const s=KAKU_GROUP[g]; const w=c.items.filter(i=>s.include
 
 // ---- 述語（それぞれ [状態, 説明] を返す）----
 const KP = {
-  日強:(c)=>[c.isStrong?'Y':'N', '身強身弱：'+c.bandName+'（点数 '+c.total+'）'],
-  日弱:(c)=>[c.isStrong?'N':'Y', '身強身弱：'+c.bandName+'（点数 '+c.total+'）'],
+  // 中庸（身強寄り・身弱寄り）は強弱がはっきりしないので、寄っている側の条件は「要確認」にする
+  日強:(c)=>{ const mid=(c.band==='中強'||c.band==='中弱'); const s=c.isStrong?(mid?'M':'Y'):'N';
+    return [s,'身強身弱：'+c.bandName+'（点数 '+c.total+'）'+(s==='M'?'　※中庸のため、強さは弱めの可能性':'')]; },
+  日弱:(c)=>{ const mid=(c.band==='中強'||c.band==='中弱'); const s=c.isStrong?'N':(mid?'M':'Y');
+    return [s,'身強身弱：'+c.bandName+'（点数 '+c.total+'）'+(s==='M'?'　※中庸のため、弱さは弱めの可能性':'')]; },
   多い:(g,lab)=>(c)=>{ const n=kCnt(c,g); return [n>=3?'Y':n===2?'M':'N', (lab||g)+'が多い？ '+n+'個（'+kWhere(c,g)+'）']; },
   軽い:(g,lab)=>(c)=>{ const n=kCnt(c,g), t=kStem(c,g);
     const s=(n===0||(n===1&&t===0))?'Y':((n===1&&t>=1)||n===2)?'M':'N';

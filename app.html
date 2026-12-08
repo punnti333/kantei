@@ -620,7 +620,7 @@ table.kgsim th{white-space:nowrap;}
 </div>
 <script>
 /* このファイルの版番号。更新するたびに、この行の数字だけを書き換える。 */
-var APP_VERSION = '202612090225';
+var APP_VERSION = '202612090255';
 </script>
 <script>
 /* 開くたびに最新かどうかを確かめる。
@@ -3515,6 +3515,7 @@ function judgeKaku(nK,yP,mP,dP,hP,hUnknown,total,midType){
 }
 
 // ---- 表示 ----
+function kakuToggleWrap(id){ const e=document.getElementById(id); if(!e) return; e.style.display=(e.style.display==='none')?'':'none'; }
 const KAKU_KINDS=[['success','成功','#7fbf8f','#2e5e3e'],['break','破壊','#e8837f','#7a2a22'],
                   ['over','大過','#e0b04c','#7a5a14'],['under','不及','#7aa7d8','#1f4a75']];
 function kakuToggle(which){
@@ -5908,8 +5909,8 @@ function calculate(){
       ${(function(){const b=mP.boundary?setsuBoundaryInfo(mP,y,m,d):null; return b?
         '<div style="margin-top:10px;font-size:13px;color:#e08a7a;opacity:.95;">※ この日は節入り当日です（'+b.label+'）。この時刻をはさんで月柱'+(b.risshun?'と年柱':'')+'が切り替わります'+(hUnknown?'。時刻不明のため正午として計算しています':'')+'</div>':'';})()}
       <div style="margin-top:12px;display:flex;align-items:center;gap:24px;flex-wrap:wrap;">
-        <div style="font-size:14px;color:var(--kin);letter-spacing:.15em;">
-          空亡：<span style="font-family:'Shippori Mincho',serif;font-size:17px;color:var(--kin2);font-weight:700;">${kuubouStr}</span>
+        <div onclick="kakuToggleWrap('kuubou-wrap')" style="font-size:14px;color:var(--kin);letter-spacing:.15em;cursor:pointer;">
+          空亡：<span style="font-family:'Shippori Mincho',serif;font-size:17px;color:var(--kin2);font-weight:700;">${kuubouStr}</span> <span style="font-size:11px;opacity:.7;letter-spacing:.05em;">▼ 押すと説明</span>
         </div>
         <div style="font-size:14px;color:var(--kin);letter-spacing:.15em;">
           今年の年齢：<span style="font-family:'Shippori Mincho',serif;font-size:17px;color:var(--kin2);font-weight:700;">${new Date().getFullYear()-y}歳</span>
@@ -5931,6 +5932,7 @@ function calculate(){
           const color=isMujo?'#f0857a':isYujo?'#e0c478':'var(--washi2)';
           const bg=isMujo?'background:rgba(192,57,43,.12);border:1px solid rgba(192,57,43,.35);border-radius:6px;padding:6px 10px;':
                    isYujo?'background:rgba(201,164,76,.15);border:1px solid rgba(201,164,76,.4);border-radius:6px;padding:6px 10px;':'';
+          if(r.indexOf('干合：')===0 ) return '<div onclick="kakuToggleWrap(\'kango-wrap\')" style="font-size:13px;color:'+color+';letter-spacing:.08em;margin-top:6px;cursor:pointer;'+bg+'">'+r+' <span style="font-size:11px;opacity:.7;">▼ 押すと説明</span></div>';
           return '<div style="font-size:13px;color:'+color+';letter-spacing:.08em;margin-top:6px;'+bg+'">'+r+'</div>';
         }).join('');
         const hb=honmeiStar(y,m,d)[0];
@@ -5946,9 +5948,15 @@ function calculate(){
       })()}
     </div>
     <!-- 干合カード：命式のすぐ下に置く（2026-08-19 移動）-->
-    ${renderKango(judgeKango(yP, mP, dP, hP, hUnknown), allRounds)}
-    <!-- 格の成功・破壊（2026-12 追加）：干合カードの下（身強身弱の答え合わせの前）-->
-    ${(function(){try{return renderKaku(judgeKaku(nK,yP,mP,dP,hP,hUnknown,total,midType));}catch(e){console.error('格判定',e);return '';}})()}
+    <!-- 干合・空亡：命式の行を押すと、このすぐ下に開く（2026-12 変更）-->
+    ${(function(){const h=renderKango(judgeKango(yP, mP, dP, hP, hUnknown), allRounds); if(!h) return '';
+      const has=analyzeMeishiki(yP,mP,dP,hUnknown?null:hP,hUnknown,nK,kuubou).some(r=>r.indexOf('干合：')===0);
+      return '<div id="kango-wrap" style="'+(has?'display:none;':'')+'">'+h+'</div>';})()}
+    ${(function(){const h=renderKuubou(judgeKuubou(kuubou, nK,
+        [{label:'年柱',kan:yP.kan,shi:yP.shi},{label:'月柱',kan:mP.kan,shi:mP.shi},
+         {label:'日柱',kan:dP.kan,shi:dP.shi}].concat(hUnknown?[]:[{label:'時柱',kan:hP.kan,shi:hP.shi}]),
+        ZK_ADOPT)); if(!h) return '';
+      return '<div id="kuubou-wrap" style="display:none;">'+h+'</div>';})()}
     <div id="shinjyo-signal-banner" class="signal-banner" style="margin-top:18px;">
       <div class="lamp">身強身弱判断<span style="font-size:.8em;opacity:.7;letter-spacing:.05em;">（得令＋得地＋隣接の合計点）</span></div>
       <!-- 勉強用：まず八字だけ見て自分で身強身弱を考えられるよう、答え（判定結果）は
@@ -6003,6 +6011,8 @@ function calculate(){
       <div style="text-align:center;margin-top:12px;"><button type="button" onclick="hideShinjyoAnswer('${cls}')" style="font-size:12.5px;background:transparent;border:1px solid rgba(127,191,143,.6);color:#9fd3ad;border-radius:8px;padding:6px 16px;cursor:pointer;">▲ 閉じる（答えを隠す）</button></div>
       </div>
     </div>
+    <!-- 格の成功・破壊（2026-12 追加）：身強身弱判断のすぐ下、用神の前（命式→身強身弱→格→用神の順）-->
+    ${(function(){try{return renderKaku(judgeKaku(nK,yP,mP,dP,hP,hUnknown,total,midType));}catch(e){console.error('格判定',e);return '';}})()}
     ${yojinHtml}
     <!-- 得令・得地・隣接：身強身弱の内訳そのもの（答えが分かってしまう）なので、
          答え合わせボタンを押すまで一緒に隠す（2026-09-06 追加）。 -->
@@ -6187,10 +6197,6 @@ function calculate(){
     </div>
     <!-- 命式タイプカード：八字命式（再表示）のすぐ下に置く（2026-09-06 移動）-->
     ${renderType(judgeType(nK, total, midType, yP, mP, dP, hP, hUnknown, ZK_ADOPT))}
-    ${renderKuubou(judgeKuubou(kuubou, nK,
-        [{label:'年柱',kan:yP.kan,shi:yP.shi},{label:'月柱',kan:mP.kan,shi:mP.shi},
-         {label:'日柱',kan:dP.kan,shi:dP.shi}].concat(hUnknown?[]:[{label:'時柱',kan:hP.kan,shi:hP.shi}]),
-        ZK_ADOPT))}
     <div class="card" style="text-align:center;">
       <div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center;">
         <button onclick="newPerson()" style="font-family:'Shippori Mincho',serif;font-size:15px;

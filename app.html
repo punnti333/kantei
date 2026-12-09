@@ -620,7 +620,7 @@ table.kgsim th{white-space:nowrap;}
 </div>
 <script>
 /* このファイルの版番号。更新するたびに、この行の数字だけを書き換える。 */
-var APP_VERSION = '202612092130';
+var APP_VERSION = '202612092150';
 </script>
 <script>
 /* 開くたびに最新かどうかを確かめる。
@@ -3352,7 +3352,11 @@ const KP = {
     return [s,(lab||gs.join('・'))+'が日干を守る？ '+gs.map(g=>kWhere(c,g)).join(' / ')]; },
   官殺混雑:(c)=>{ const a=kCnt(c,'正官'), b=kCnt(c,'偏官');
     const s=(a>=1&&b>=1)?'Y':((a>=1&&kHidden(c,'偏官'))||(b>=1&&kHidden(c,'正官')))?'M':'N';
-    return [s,'官殺混雑？ 正官'+a+'個・偏官'+b+'個']; },
+    let note='';
+    if(s==='M'){ const miss=(a>=1)?'偏官':'正官'; const grp=KAKU_GROUP[miss];
+      const w=c.branches.filter(x=>ZOKAN[x.shi].slice(1).some(k=>grp.includes(getTsuuhensei(c.nK,k)))).map(x=>x.pos+x.shi);
+      note='（天干と地支の本気には'+miss+'がないが、'+w.join('・')+'の蔵干（中気・余気）に'+miss+'がひそむ。混雑とみるかは要確認）'; }
+    return [s,'官殺混雑？ 正官'+a+'個・偏官'+b+'個'+note]; },
   非官殺混雑:(c)=>{ const [s,t]=KP.官殺混雑(c); return [s==='Y'?'N':s==='N'?'Y':'M',t]; },
   // 星の刑・冲：月支元命の星＝月支。月支と隣り合う支との関係なら該当、離れた支なら要確認。
   刑冲破害:(g,lab,monthOnly)=>(c)=>{
@@ -5414,6 +5418,7 @@ function calculate(){
   const sc=n=>(n>0?'+':'')+n;
   const vc=n=>n>0?'pos':n<0?'neg':'zer';
   const kuubouStr=kuubou[0]+'・'+kuubou[1];
+  const kuubouWhere=[{l:'年支',s:yP.shi},{l:'月支',s:mP.shi},{l:'日支',s:dP.shi}].concat(hUnknown?[]:[{l:'時支',s:hP.shi}]).filter(x=>kuubou.includes(x.s)).map(x=>x.l+'（'+x.s+'）').join('・');
   const gpRows=gp.rows.map(r=>{
     const vc2=n=>n>2?'pos':n<0?'neg':'zer';
     return `<tr><td>${r.label}</td><td>${r.gogyo}</td><td>×${r.weight}</td><td class="${vc2(r.score)}">${r.score>0?'+':''}${r.score}</td></tr>`;
@@ -6050,7 +6055,7 @@ function calculate(){
         '<div style="margin-top:10px;font-size:13px;color:#e08a7a;opacity:.95;">※ この日は節入り当日です（'+b.label+'）。この時刻をはさんで月柱'+(b.risshun?'と年柱':'')+'が切り替わります'+(hUnknown?'。時刻不明のため正午として計算しています':'')+'</div>':'';})()}
       <div style="margin-top:12px;display:flex;align-items:center;gap:24px;flex-wrap:wrap;">
         <div onclick="kakuToggleWrap('kuubou-wrap')" style="font-size:14px;color:var(--kin);letter-spacing:.15em;cursor:pointer;">
-          空亡：<span style="font-family:'Shippori Mincho',serif;font-size:17px;color:var(--kin2);font-weight:700;">${kuubouStr}</span> <span style="font-size:11px;opacity:.7;letter-spacing:.05em;">▼ 押すと説明</span>
+          空亡：<span style="font-family:'Shippori Mincho',serif;font-size:17px;color:var(--kin2);font-weight:700;">${kuubouStr}</span>${kuubouWhere?'<span style="font-size:13px;margin-left:8px;">（'+kuubouWhere+'が空亡）</span>':''} <span style="font-size:11px;opacity:.7;letter-spacing:.05em;">▼ 押すと説明</span>
         </div>
         <div style="font-size:14px;color:var(--kin);letter-spacing:.15em;">
           今年の年齢：<span style="font-family:'Shippori Mincho',serif;font-size:17px;color:var(--kin2);font-weight:700;">${new Date().getFullYear()-y}歳</span>
@@ -6072,6 +6077,7 @@ function calculate(){
           const color=isMujo?'#f0857a':isYujo?'#e0c478':'var(--washi2)';
           const bg=isMujo?'background:rgba(192,57,43,.12);border:1px solid rgba(192,57,43,.35);border-radius:6px;padding:6px 10px;':
                    isYujo?'background:rgba(201,164,76,.15);border:1px solid rgba(201,164,76,.4);border-radius:6px;padding:6px 10px;':'';
+          if(r.indexOf('空亡：')===0) return '';
           if(r.indexOf('干合：')===0 ) return '<div onclick="kakuToggleWrap(\'kango-wrap\')" style="font-size:13px;color:'+color+';letter-spacing:.08em;margin-top:6px;cursor:pointer;'+bg+'">'+r+' <span style="font-size:11px;opacity:.7;">▼ 押すと説明</span></div>';
           return '<div style="font-size:13px;color:'+color+';letter-spacing:.08em;margin-top:6px;'+bg+'">'+r+'</div>';
         }).join('');
@@ -6299,7 +6305,7 @@ function calculate(){
         '<div style="margin-top:10px;font-size:13px;color:#e08a7a;opacity:.95;">※ この日は節入り当日です（'+b.label+'）。この時刻をはさんで月柱'+(b.risshun?'と年柱':'')+'が切り替わります'+(hUnknown?'。時刻不明のため正午として計算しています':'')+'</div>':'';})()}
       <div style="margin-top:12px;display:flex;align-items:center;gap:24px;flex-wrap:wrap;">
         <div style="font-size:14px;color:var(--kin);letter-spacing:.15em;">
-          空亡：<span style="font-family:'Shippori Mincho',serif;font-size:17px;color:var(--kin2);font-weight:700;">${kuubouStr}</span>
+          空亡：<span style="font-family:'Shippori Mincho',serif;font-size:17px;color:var(--kin2);font-weight:700;">${kuubouStr}</span>${kuubouWhere?'<span style="font-size:13px;margin-left:8px;">（'+kuubouWhere+'が空亡）</span>':''}
         </div>
         <div style="font-size:14px;color:var(--kin);letter-spacing:.15em;">
           今年の年齢：<span style="font-family:'Shippori Mincho',serif;font-size:17px;color:var(--kin2);font-weight:700;">${new Date().getFullYear()-y}歳</span>
@@ -6319,6 +6325,7 @@ function calculate(){
           const isMujo=r.startsWith('⚠️');
           const isYujo=r.startsWith('✨');
           const color=isMujo?'#f0857a':isYujo?'#e0c478':'var(--washi2)';
+          if(r.indexOf('空亡：')===0) return '';
           const bg=isMujo?'background:rgba(192,57,43,.12);border:1px solid rgba(192,57,43,.35);border-radius:6px;padding:6px 10px;':
                    isYujo?'background:rgba(201,164,76,.15);border:1px solid rgba(201,164,76,.4);border-radius:6px;padding:6px 10px;':'';
           return '<div style="font-size:13px;color:'+color+';letter-spacing:.08em;margin-top:6px;'+bg+'">'+r+'</div>';

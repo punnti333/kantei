@@ -620,7 +620,7 @@ table.kgsim th{white-space:nowrap;}
 </div>
 <script>
 /* このファイルの版番号。更新するたびに、この行の数字だけを書き換える。 */
-var APP_VERSION = '202612090305';
+var APP_VERSION = '202612091545';
 </script>
 <script>
 /* 開くたびに最新かどうかを確かめる。
@@ -3376,7 +3376,9 @@ const KP = {
     });
     if(!hits.length) return ['N',(lab||g)+'が刑・冲・破・害にあう？ あてはまる関係なし'];
     const strong=hits.some(h=>h.month&&h.adj);
-    const txt=hits.map(h=>h.tgt.pos+h.tgt.shi+'×'+h.other.pos+h.other.shi+'の'+h.r.join('・')+(h.adj?'（隣り合い）':'（離れている）')).join('、');
+    // 同じ2つの支の関係は、両方向で数えて2回出るので1回にまとめる
+    const seen=new Set(); const uniq=hits.filter(h=>{ const key=[h.tgt.pos,h.other.pos].sort().join('|')+h.r.join('・'); if(seen.has(key)) return false; seen.add(key); return true; });
+    const txt=uniq.map(h=>h.tgt.pos+h.tgt.shi+'×'+h.other.pos+h.other.shi+'の'+h.r.join('・')+(h.adj?'（隣り合い）':'（離れている）')).join('、');
     return [strong?'Y':'M',(lab||g)+'が刑・冲・破・害にあう？ '+txt]; },
   従格でない:(c)=>['M','従格（外格）にならないか：従格の判定はまだ入っていないので、本で確認してください'],
   均等:(c)=>[(c.midType && kCnt(c,'偏官')>=1)?'M':'N','日干と殺の強弱が均等？ '+(c.midType?'中庸なので近いかもしれません（要確認）':'中庸ではないので均等とは言いにくい')]
@@ -3508,7 +3510,7 @@ function judgeKaku(nK,yP,mP,dP,hP,hUnknown,total,midType){
   const c=kakuBuildCtx(nK,yP,mP,dP,hP,hUnknown,total,midType);
   if(!c.kakuName){
     return { ctx:c, kaku:null, rows:[],
-      note:'月支元命が'+c.monthStar+'のため、建禄格・月劫格にあたります。この格の条件は本の244〜249ページにないので、判定の対象外です。' };
+      note:'月支元命が'+c.monthStar+'のため、建禄格・月劫格にあたります。この格の条件は、本の八格（食神・傷官・財・偏官・正官・印）の条件にないので、判定の対象外です。' };
   }
   const rows=kakuRules(c.kakuName).map(r=>{
     const results=r[3].map(f=>f(c));
@@ -3555,7 +3557,7 @@ function renderKaku(res){
         '<div style="font-size:12px;line-height:1.7;opacity:.85;padding-left:1.2em;">'+
         (x[0]==='Y'?'○ ':x[0]==='M'?'△ ':'× ')+esc(x[1])+'</div>').join('');
       return '<div style="margin:8px 0;opacity:'+opa+';"><div style="font-size:14.5px;line-height:1.7;"><b style="color:'+col+';">'+mark+'</b> '+
-        esc(r.text)+' <span style="font-size:11.5px;opacity:.6;">（'+r.page+'ページ）</span></div>'+det+'</div>';
+        esc(r.text)+'</div>'+det+'</div>';
     };
     let h='';
     h+=y.length?y.map(r=>line(r,'該当',1)).join(''):'<div style="opacity:.7;margin:8px 0;font-size:14px;">該当する条件はありません。</div>';

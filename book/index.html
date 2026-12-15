@@ -1402,7 +1402,7 @@ function bookStrength(nK,yP,mP,dP,hP,hUnknown){
   const useH=!hUnknown&&hP;
   const rootShis=[['年',yP.shi],['日',dP.shi]].concat(useH?[['時',hP.shi]]:[]);
   let chi=0,det=[];
-  rootShis.forEach(([l,sh])=>{const ok=ROOT[nG].includes(sh);if(ok)chi++;det.push(l+sh+(ok?'✓':'✗'));});
+  rootShis.forEach(([l,sh])=>{const ok=ROOT[nG].includes(sh);if(ok)chi=1;det.push(l+sh+(ok?'✓':'✗'));});
   const slots=[yP.kan,mP.kan].concat(useH?[hP.kan]:[]).map(k=>KAN_GOGYO[k])
     .concat([yP.shi,mP.shi,dP.shi].concat(useH?[hP.shi]:[]).map(sh=>KAN_GOGYO[ZOKAN[sh][0]]));
   let ally=0,foe=0;
@@ -2049,7 +2049,7 @@ function openYearBannenreki(Y){
       +table(months.slice(6,12))
       +'<h2>時刻干支表</h2><table class="ht"><tr><th style="width:52px;">日干＼時刻</th>'+tl.map(t=>'<th style="font-size:9.5px;white-space:normal;">'+t+'</th>').join('')+'</tr>'+hb+'</table>'
       +'<div class="note">午後11時〜12時の時柱は、次の子の刻の干支です。このシートでは、23時以降に生まれた人は日柱も翌日で見ます（時柱の干支は同じ）。</div>'
-      +'<h2>月支の蔵干（小山内流）<span style="font-size:11px;font-weight:400;">　節入りの日を1日目と数える</span></h2>'
+      +'<h2>月支の蔵干<span style="font-size:11px;font-weight:400;">　節入りの日を1日目と数える</span></h2>'
       +'<div class="cols"><div><table>'+zkRows.slice(0,4).join('')+'</table></div><div><table>'+zkRows.slice(4,8).join('')+'</table></div><div><table>'+zkRows.slice(8).join('')+'</table></div></div>'
       +'</div>'
       // 印刷の直前に、1ページ分が用紙に収まるよう自動で縮める（ブラウザ・プリンターの余白の違いに備え、
@@ -2226,7 +2226,7 @@ function openMiniBannenreki(y,m){
       +'<h2>日ごとの干支</h2><table><tr><th>日</th><th>日干支</th><th>月干支</th><th>年干支</th><th>メモ</th></tr>'+body+'</table>'
       +'<div class="cols"><div><h2>時柱の早見表（日干から出す）</h2><table><tr><th>生まれた時刻</th>'+groups.map(g=>'<th>'+g.join('・')+'の日</th>').join('')+'</tr>'+hb+'</table>'
       +'<div class="note">時刻は日本の標準時です。</div></div></div>'
-      +'<h2>月支の蔵干の早見表（小山内流）</h2><div class="note">月支の蔵干は、節入りから何日目に生まれたかで決まります（節入りの日を1日目と数えます）。</div><table><tr><th>地支</th><th>蔵干</th></tr>'+zk+'</table>'
+      +'<h2>月支の蔵干の早見表</h2><div class="note">月支の蔵干は、節入りから何日目に生まれたかで決まります（節入りの日を1日目と数えます）。</div><table><tr><th>地支</th><th>蔵干</th></tr>'+zk+'</table>'
       +'</body></html>';
     const w=window.open('','_blank');
     if(!w){ alert('別の窓を開けませんでした。ポップアップを許可してください。'); return; }
@@ -2704,8 +2704,8 @@ function nenGetsuunHTML(d, yr){
           (chui?'<span title="'+_el.join('・')+'" style="display:inline-block;margin-top:2px;font-size:10.5px;font-weight:700;color:#fff;background:#c0392b;border-radius:4px;padding:0 5px;">注意</span>':'')+
           (chui?'<span style="display:block;font-size:9.5px;opacity:.7;font-weight:400;white-space:normal;line-height:1.3;margin-top:1px;">'+_el.join('・')+'</span>':'')+'</td>'+
         '<td style="'+tdS+'"><span style="font-family:Shippori Mincho,serif;font-size:19px;white-space:nowrap;">'+
-          '<span style="'+kiimiColor(KAN_GOGYO[o.kan],d.KIIMI,KAN_GOGYO[honki])+'">'+o.kan+'</span>'+
-          '<span style="'+kiimiColor(KAN_GOGYO[honki],d.KIIMI,KAN_GOGYO[o.kan])+'">'+o.shi+'</span></span>'+
+          '<span style="'+yojinColOf(d,KAN_GOGYO[o.kan])+'">'+o.kan+'</span>'+
+          '<span style="'+yojinColOf(d,KAN_GOGYO[honki])+'">'+o.shi+'</span></span>'+
           (tags.length?'<div style="margin-top:2px;">'+tags.join('')+'</div>':'')+'</td>'+
         '<td style="'+tdS+'">'+tk+'<span style="opacity:.55;">／</span>'+ts+'</td>'+
       '</tr>';
@@ -2791,6 +2791,8 @@ function updateNengun(){
     const kanYojin=yojinHantei(d.nK,KAN_GOGYO[ks.kan],effectiveTotal);
     const shiYojin=yojinHantei(d.nK,SHI_GOGYO[ks.shi],effectiveTotal);
     const bothKijin=(kanYojin==='✕'&&shiYojin==='✕')&&effectiveTotal!==null&&(effectiveTotal>=TH_STRONG||effectiveTotal<=TH_WEAK);
+    // 2026-12-15 追加：本の決まり。天干か地支のどちらかが助けになる五行なら○、どちらも助けにならなければ×。
+    const nenMark=(kanYojin==='○'||shiYojin==='○')?'○':((kanYojin==='✕'&&shiYojin==='✕')?'×':'');
     const yearLineSty=bothKijin?'text-decoration:underline;text-decoration-color:#f0857a;text-underline-offset:3px;text-decoration-thickness:2px;':'';
 
     // 関係タグ
@@ -2897,12 +2899,13 @@ function updateNengun(){
       '<td style="'+tdSty+'font-size:16px;'+txtSty+yearLineSty+'">'+yr+'年'+chuuiHTML+'</td>'+
       '<td style="'+tdSty+'position:relative;padding-left:20px;font-size:22px;font-family:Shippori Mincho,serif;'+txtSty+'">'+
          /* 本版：三命殺の★☆とトランジット盤は出さない（三命クロス法は本の範囲外） */
+         '<span class="ans" style="color:#ecd28a;font-size:13px;margin-right:4px;">'+nenMark+'</span>'+
          '<span class="eto-click '+(isTensenChichu(d.dKan,d.dShi,ks.kan,ks.shi)?'tensen':(isTensenChichu(d.mKan,d.mShi,ks.kan,ks.shi)?'tensen-m':''))+'" onclick="toggleNenTsuhen('+yr+')" title="'+yr+'年の通変星のテーマを見る">'+
-           '<span style="'+kiimiColor(KAN_GOGYO[ks.kan],d.KIIMI,KAN_GOGYO[(ZOKAN[ks.shi]||[])[0]])+'">'+ks.kan+'</span>'+
+           '<span style="'+yojinCol(kanYojin)+'">'+ks.kan+'</span>'+
            // 地支は「本気の蔵干」の五行で喜忌の色を付ける（2026-08-19 追加）。
            // 支そのものの五行ではなく本気を見るのは、支の中身＝蔵干で判断するため。
            // 時刻による切替は使わない（年運に生まれ時刻は関係しないため常に本気）。
-           '<span style="'+kiimiColor(KAN_GOGYO[(ZOKAN[ks.shi]||[])[0]],d.KIIMI,KAN_GOGYO[ks.kan])+'">'+ks.shi+'</span>'+
+           '<span style="'+yojinCol(shiYojin)+'">'+ks.shi+'</span>'+
          '</span>'+
          tags+'</td>'+
       '<td style="'+tdSty+'font-size:16px;'+txtSty+'">'+age+'歳</td>'+
@@ -3349,6 +3352,13 @@ function kiimiOf(gogyo, sets, partner){
   if(sets.imijin.has(gogyo)) return 'imi';
   return '';
 }
+// 2026-12-15 追加：本の決まりにそろえた色。助けになる五行（○）＝青、助けにならない五行（×）＝赤。
+// 身強・身弱だけで決まる（yojinHantei の戻り値 '○' / '✕' から色を作る）。
+function yojinCol(y){ return y==='○'?'color:#7fb3e8;':(y==='✕'?'color:#e8837f;':''); }
+function yojinColOf(d,gogyo){
+  const et=(d.effectiveTotal!==undefined&&d.effectiveTotal!==null)?d.effectiveTotal:d.total;
+  return yojinCol(yojinHantei(d.nK,gogyo,et));
+}
 function kiimiColor(gogyo, sets, partner){
   const r=kiimiOf(gogyo, sets, partner);
   if(r==='ki') return 'color:#7fb3e8;';
@@ -3423,8 +3433,8 @@ function renderType(res){
     ${res.mismatch ? `<div class="type-warn">${res.mismatch}</div>` : ''}
     <div class="type-seijo">${t.seijo}</div>
     ${t.kaisetsu ? `<details class="type-kaisetsu" style="margin-top:8px;font-size:13px;line-height:1.7;"><summary style="cursor:pointer;display:inline-block;padding:4px 12px;border:1px solid rgba(212,176,90,.5);border-radius:14px;font-size:12px;color:var(--kin2);list-style:none;">▼ 解説：なぜこの性格になるか</summary><div style="margin-top:6px;padding:8px 12px;border-left:3px solid rgba(212,176,90,.5);background:rgba(212,176,90,.06);"><div style="margin-bottom:8px;">${t.kaisetsu.sum}</div>${t.kaisetsu.items.map(it=>`<div style="margin:5px 0;padding-left:1em;text-indent:-1em;"><b style="color:var(--kin2);">◆ ${it[0]}</b>（${it[1].replace(/。$/,'')}）</div>`).join('')}<div style="margin-top:8px;opacity:.9;">※${t.kaisetsu.note}</div></div></details>` : ''}
-    <div class="k-sec"><div class="k-label">喜神</div>${rows(t.kishin)}</div>
-    <div class="k-sec"><div class="k-label imi">忌神</div>${rows(t.imijin)}</div>
+    <div class="k-sec"><div class="k-label">喜神（助けになる五行）</div>${rows(t.kishin)}</div>
+    <div class="k-sec"><div class="k-label imi">忌神（助けにならない五行）</div>${rows(t.imijin)}</div>
     ${hosoku}
   </div>`;
 }
@@ -5199,9 +5209,9 @@ function calculate(){
       (k==='○'?ki:imi).push('<div style="padding-left:1em;">'+g+'（'+(rev[g]||'')+'）<span style="font-size:12.5px;opacity:.7;margin-left:10px;">'+why+'</span></div>');
     });
     const grp=(lab,col,list)=>'<div style="margin-bottom:8px;"><b style="color:'+col+';">'+lab+'</b>'+(list.length?list.join(''):'<div style="padding-left:1em;opacity:.6;">なし</div>')+'</div>';
-    const rows=grp('喜神','#7fb3e8',ki)+grp('忌神','#e8837f',imi);
+    const rows=grp('喜神（助けになる五行）','#7fb3e8',ki)+grp('忌神（助けにならない五行）','#e8837f',imi);
     return '<div id="yojin-card" class="card" style="margin-top:18px;">'+
-      '<div class="lamp">喜神・忌神（参考）</div>'+'<div style="margin-top:8px;font-size:12.5px;line-height:1.7;opacity:.85;text-align:center;">本の第6章（扶抑）の「助けになる五行」と違うときは、第12章を見てください</div>'+
+      '<div class="lamp">喜神・忌神（参考）</div>'+
       '<div id="yojin-toggle" style="margin-top:14px;text-align:center;">'+
         '<button onclick="document.getElementById(\'yojin-body\').style.display=\'block\';document.getElementById(\'yojin-toggle\').style.display=\'none\';" '+
         'style="font-family:\'Shippori Mincho\',serif;font-size:15px;background:#2e5e3e;border:1px solid #7fbf8f;color:#fff;border-radius:10px;padding:12px 26px;cursor:pointer;letter-spacing:.12em;">'+
@@ -5588,9 +5598,13 @@ function calculate(){
                        : toTsuuhen_d(kanataKan?KAN_GOGYO[kanataKan]:SHI_GOGYO[yP.shi]);
       return yt==='hikyu' ? '✕' : judge_d(yt);   // 振替先も比劫なら判定不能→✕
     };
-    const kanMark=markOf(kanTsuuhen_d, true);
-    const shiMark=markOf(shiTsuuhen_d, false);
-    window._BOOK_DAI.push({shi:r.shi,kan:r.kan,age:rowAge,sub:isSub,zk:segZk,km:kanTsuuhen_d==='hikyu'?'':kanMark,sm:shiTsuuhen_d==='hikyu'?'':shiMark,kx:!!SEG.kanataSplit,
+    // 2026-12-15 改訂：本の決まりにそろえ、通変の調和（markOf）はやめた。
+    // 大運の干・支に付ける印は、「助けになる五行」なら○、助けにならない五行なら×。
+    // （身強・身弱で決まる。kanYojin・shiYojin は上で判定済み）
+    const bookMark=(y)=>y==='○'?'○':y==='✕'?'×':'';
+    const kanMark=bookMark(kanYojin);
+    const shiMark=bookMark(shiYojin);
+    window._BOOK_DAI.push({shi:r.shi,kan:r.kan,age:rowAge,sub:isSub,zk:segZk,km:kanMark,sm:shiMark,kx:!!SEG.kanataSplit,
       kts:getTsuuhensei(nK,r.kan),sts:getTsuuhensei(nK,segZk||(ZOKAN[r.shi]||[])[0]),ky:kanYojin,sy:shiYojin,
       startYear:r.startYear,startMonth:r.startMonth,tsugi:!!(!isSub&&R.tsugikiun)});
     const daiinMark='';
@@ -5604,11 +5618,11 @@ function calculate(){
           '<span class="ans" style="color:#ecd28a;font-size:13px;margin-right:2px;'+(isSub?'visibility:hidden;':'')+'">'+kanMark+'</span>'+
           // 天戦地冲の下線は、干と支の2文字だけに絞る
           '<span class="'+(isTensenChichu(dP.kan,dP.shi,r.kan,r.shi)?'tensen':(isTensenChichu(mP.kan,mP.shi,r.kan,r.shi)?'tensen-m':''))+'">'+
-            '<span style="'+(isSub?'visibility:hidden;':'')+kiimiColor(KAN_GOGYO[r.kan],KIIMI,KAN_GOGYO[segZk||(ZOKAN[r.shi]||[])[0]])+'">'+r.kan+'</span>'+
+            '<span style="'+(isSub?'visibility:hidden;':'')+yojinCol(kanYojin)+'">'+r.kan+'</span>'+
             '<span class="ans" style="color:#ecd28a;font-size:13px;margin-right:2px;">'+shiMark+'</span>'+
             '<span style="'+(isSub?'opacity:.55;':'')+'">'+r.shi+'</span>'+
           '</span>'+
-          (segZk?'<span class="dai-zk" style="font-size:19px;'+(kiimiColor(KAN_GOGYO[segZk],KIIMI,KAN_GOGYO[r.kan])||'color:#ffffff;text-shadow:0 1px 3px rgba(0,0,0,.5);')+'opacity:1;margin-left:4px;font-weight:700;">('+segZk+')</span>':'')+
+          (segZk?'<span class="dai-zk" style="font-size:19px;'+(yojinCol(shiYojin)||'color:#ffffff;text-shadow:0 1px 3px rgba(0,0,0,.5);')+'opacity:1;margin-left:4px;font-weight:700;">('+segZk+')</span>':'')+
         '</span>'+
         // 2026-09-30 改訂：後半の区間の行にも、地支そのものの関係（沖・刑・合・三合・月冲・空亡）を薄く表示する。
         // 地支は10年間同じなので、これらの関係は区間が変わっても続いている。

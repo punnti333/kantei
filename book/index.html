@@ -2145,7 +2145,8 @@ function BOOK_FILLER(F){
     else {inCell(D.rows[3].cells[c],segs[0].sts+' '+segs[0].age+'〜',{fy:0.55,size:7.5});inCell(D.rows[3].cells[c],segs[1].sts+' '+segs[1].age+'〜',{fy:0.82,size:7.5});}
   });
   // --- 年運：右から6番目が鑑定年 ---
-  F.years.forEach((x,i)=>{inCell(N.rows[2].cells[i],x.ts,{fy:0.5,size:10});inCell(N.rows[4].cells[i],String(x.age),{size:10});
+  F.years.forEach((x,i)=>{inCell(N.rows[0].cells[i],x.km||'',{fx:0.84,fy:0.3,size:8});inCell(N.rows[0].cells[i],x.sm||'',{fx:0.84,fy:0.74,size:8});
+    inCell(N.rows[2].cells[i],x.ts,{fy:0.5,size:10});inCell(N.rows[4].cells[i],String(x.age),{size:10});
     if(x.tsugi){const b=box(N.rows[4].cells[i]);circ(b.l+b.w/2,b.t+b.h/2,3.2*MM,2.6*MM);}
     if(x.newDai){const b=box(N.rows[0].cells[i]);txt(b.l+b.w/2,b.t-1.6*MM,x.newDai,{size:8});}});
   }
@@ -2163,7 +2164,9 @@ function openFilledYoshi(Y){
       const yr=Y+6-i, ks=getYearKanShi(yr);
       html=html.replace('{{K'+i+'}}',ks.kan+'<br>'+ks.shi).replace('{{Y'+i+'}}',String(yr));
       const nd=mains.find(x=>x.startYear===yr);
+      const bm=v=>v==='○'?'○':v==='✕'?'×':'';   // 本と同じ：助けになる五行は○、ならない五行は×
       years.push({yr:yr, ts:getTsuuhensei(F.nK,ks.kan), age:yr-F.y,
+        km:bm((F.yojin||{})[KAN_GOGYO[ks.kan]]), sm:bm((F.yojin||{})[SHI_GOGYO[ks.shi]]),
         newDai:nd?nd.kan+nd.shi:'', tsugi:!!(nd&&nd.tsugi)});
     }
     const data=Object.assign({},F,{Y:Y,years:years});

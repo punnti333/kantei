@@ -1268,11 +1268,12 @@ function getRinsetsu(nK, mP, dP, hP, hUnknown, zkDay, zkHour){
   const RIN_W = 0.5;
   const state = (g) => {
     if(!g) return null;
-    if(nG===g) return {state:'旺', base:3*RIN_W};
-    if(gen(g,nG)) return {state:'相', base:2*RIN_W};
-    if(gen(nG,g)) return {state:'休', base:-1*RIN_W};
-    if(ove(nG,g)) return {state:'囚', base:-2*RIN_W};
-    return {state:'死', base:-3*RIN_W};
+    // 【2026-12-30 改訂】隣接の点は、本の計算と同じ「味方＋1／敵−1」にそろえた（旺相休囚死の段階は表示用に残す）
+    if(nG===g) return {state:'旺', base:1};
+    if(gen(g,nG)) return {state:'相', base:1};
+    if(gen(nG,g)) return {state:'休', base:-1};
+    if(ove(nG,g)) return {state:'囚', base:-1};
+    return {state:'死', base:-1};
   };
 
   const items = [];
@@ -1332,11 +1333,12 @@ function simRinsetsuKango(nK, yP, mP, dP, hP, hUnknown, zkDay, zkHour){
   const RIN_W=0.5;
   const st=(g)=>{
     if(!g) return null;
-    if(nG===g) return {state:'旺', base:3*RIN_W};
-    if(gen(g,nG)) return {state:'相', base:2*RIN_W};
-    if(gen(nG,g)) return {state:'休', base:-1*RIN_W};
-    if(ove(nG,g)) return {state:'囚', base:-2*RIN_W};
-    return {state:'死', base:-3*RIN_W};
+    // 【2026-12-30 改訂】隣接の点は、本の計算と同じ「味方＋1／敵−1」にそろえた（旺相休囚死の段階は表示用に残す）
+    if(nG===g) return {state:'旺', base:1};
+    if(gen(g,nG)) return {state:'相', base:1};
+    if(gen(nG,g)) return {state:'休', base:-1};
+    if(ove(nG,g)) return {state:'囚', base:-1};
+    return {state:'死', base:-1};
   };
   const items=[]; let touched=false;
   const kanItem=(label,pos,kan)=>{
